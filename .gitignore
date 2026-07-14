@@ -1,0 +1,11 @@
+.DS_Store
+.swiftpm/
+build/
+*.app/
+*.dSYM/
+*.xcarchive/
+*.log
+AppIcon.icns
+tools/smc_dump
+live-samples.jsonl
+
