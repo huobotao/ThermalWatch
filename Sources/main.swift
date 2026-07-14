@@ -4480,13 +4480,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var wasThrottled = false
     private var lastThrottleNotify = Date.distantPast
     private var throttleBanner: NSWindow?
+    private let statusItemAutosaveName = "ThermalWatchMain"
 
     func applicationDidFinishLaunching(_ n: Notification) {
         monitor.start()
+        // Keep the monitor next to the system items, where a notched display is
+        // least likely to hide it behind the camera housing or app menus.
+        UserDefaults.standard.set(40, forKey: "NSStatusItem Preferred Position \(statusItemAutosaveName)")
+        UserDefaults.standard.set(true, forKey: "NSStatusItem Visible \(statusItemAutosaveName)")
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem.autosaveName = statusItemAutosaveName
+        statusItem.behavior = []
+        statusItem.isVisible = true
         if let btn = statusItem.button {
             btn.action = #selector(toggle)
             btn.target = self
+            btn.toolTip = "热感：点击打开监控面板"
         }
         // 菜单栏文字随温度更新
         Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
@@ -4517,6 +4526,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func updateTitle() {
         guard let btn = statusItem.button else { return }
+        statusItem.isVisible = true
         let s = monitor.snap
         // 降频上升沿 → 弹窗提醒（防抖：至少间隔 90s）
         if s.throttled && !wasThrottled && Date().timeIntervalSince(lastThrottleNotify) > 90 {
@@ -4561,6 +4571,29 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let fanPercentStr: String? = (!s.fans.isEmpty && s.fanSpinning) ? "\(s.fanDisplayPercent)%" : nil
         let heatPowerStr = s.displayedHeatPower.map { String(format: "%.0fW", $0) }
 
+        let bars = AppDelegate.barsImage([
+            (s.cpuUsage / 100, .systemBlue),
+            (s.gpuUsage / 100, .systemGreen),
+        ])
+        let isNotchedDisplay = (btn.window?.screen ?? NSScreen.main)?.safeAreaInsets.top ?? 0 > 0
+
+        // 14-inch/16-inch built-in displays have much less usable menu-bar width.
+        // Keep the essential summary there so the whole status item stays visible.
+        if isNotchedDisplay {
+            if let icon = NSImage(systemSymbolName: "thermometer.medium", accessibilityDescription: "热感") {
+                icon.isTemplate = true
+                btn.image = icon
+            }
+            let compact = NSMutableAttributedString()
+            let mem = memStageParts()
+            appendSeg(compact, label: mem.label, value: mem.value, color: mem.color)
+            appendInlineImage(compact, bars)
+            if let p = heatPowerStr { appendSeg(compact, label: "", value: p, color: .labelColor) }
+            if s.throttled { appendSeg(compact, label: "", value: "!", color: .systemRed) }
+            btn.attributedTitle = compact
+            return
+        }
+
         // 菜单栏固定「综合」样式：内存%(最左) | CPU/GPU柱子(分隔) | 功耗 + 风扇% + 最热核温度
         btn.image = nil   // 柱子内联进标题、放中间当分隔
         let full = NSMutableAttributedString()
@@ -4568,10 +4601,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let mem = memStageParts()
         appendSeg(full, label: mem.label, value: mem.value, color: mem.color)
         // 2) CPU 蓝 / GPU 绿 两根柱子，天然把左右两组隔开
-        appendInlineImage(full, AppDelegate.barsImage([
-            (s.cpuUsage / 100, .systemBlue),
-            (s.gpuUsage / 100, .systemGreen),
-        ]))
+        appendInlineImage(full, bars)
         // 3) 右组：功耗 / 风扇%(黄，满速时→紫色大写F) / 降频 / 最热核温度
         if let p = heatPowerStr { appendSeg(full, label: "", value: p, color: .labelColor) }
         if let f = fanPercentStr {

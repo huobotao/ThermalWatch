@@ -10,6 +10,7 @@ ThermalWatch is a native macOS menu-bar monitor written in SwiftUI and AppKit. I
 - Memory composition, compression, cache, free memory and swap
 - SSD capacity, reclaimable space and sampled high-usage paths
 - Click-to-open history windows with zoomable charts
+- Always-visible, notch-aware compact menu-bar layout on MacBook Pro displays
 - Optional two-Mac receiver for installing debug builds over SSH
 
 All monitoring and history data stays on the Mac. Some hardware values depend on Apple Silicon SMC keys, and full disk or per-app inspection can be limited by macOS privacy permissions.
@@ -52,4 +53,3 @@ The receiver watches `~/IncomingApps`, validates the package manifest and bundle
 - The repository contains source code and build tooling, not prebuilt app bundles.
 - The current build uses an ad-hoc signature. Distributing a downloadable release outside your own Macs requires an Apple Developer ID signature and notarization.
 - No open-source license has been granted yet; the code is publicly viewable, but normal copyright restrictions still apply.
-
